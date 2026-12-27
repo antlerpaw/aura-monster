@@ -41,3 +41,9 @@ test('dead game ignores moves',()=>{
   const stairs=makeStairs(50,67);let st=newGame(67);st.alive=false;
   move(st,stairs,1,0);assert.equal(st.step,0);
 });
+
+test('shared locker cosmetics badge + trail halo',async()=>{
+ const fs=await import('node:fs');
+ const h=fs.readFileSync(new URL('../index.html',import.meta.url),'utf8');
+ assert.ok(h.includes('pawverse/locker.js'));assert.ok(h.includes('data-game="aura"'));
+ assert.ok(h.includes('PawLocker.colors()'));});

@@ -14,6 +14,11 @@ h1{font-size:22px;margin:0;letter-spacing:.5px}h1 span{color:#ffd84d}
 #aurafill{height:100%;width:50%;background:linear-gradient(90deg,#ff5da2,#ffd84d,#7dffcb);transition:width .15s}
 canvas{flex:1;width:100%;min-height:0;touch-action:none;display:block}
 #msg{text-align:center;min-height:22px;font-weight:700;padding:2px 10px}
+#pauseLayer{position:fixed;inset:0;z-index:10;display:none;place-items:center;background:rgba(10,6,24,.78);padding:24px}
+#pauseLayer[aria-hidden="false"]{display:grid}
+#pauseCard{max-width:320px;text-align:center;background:#241b45;border:3px solid #ffd84d;border-radius:22px;padding:24px;box-shadow:0 8px 0 #14101f}
+#pauseCard h2{margin:0 0 8px;color:#ffd84d;font-size:30px}#pauseCard p{margin:0 0 18px}
+#resume{font-size:18px;padding:12px 24px;background:#7dffcb}
 #controls{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;padding:8px 14px calc(12px + env(safe-area-inset-bottom))}
 button{font:inherit;font-weight:900;font-size:20px;padding:16px 4px;border-radius:18px;border:3px solid #14101f;
  background:#ffd84d;color:#14101f;box-shadow:0 5px 0 #14101f;cursor:pointer}
@@ -31,10 +36,12 @@ button:active{transform:translateY(4px);box-shadow:0 1px 0 #14101f}
 <button id="up" aria-label="Step up">&#8593;</button>
 <button id="right" aria-label="Step right">&#8599;</button>
 </div></div>
+<div id="pauseLayer" aria-hidden="true"><section id="pauseCard" role="dialog" aria-modal="true" aria-labelledby="pauseTitle"><h2 id="pauseTitle">Paused</h2><p>The stairs are waiting. Press P to resume.</p><button id="resume">Resume</button></section></div>
 <script type="module">
-import {makeStairs,newGame,move,auraRank,aheadOfRival} from './logic.mjs';
+import {makeStairs,newGame,move,auraRank,aheadOfRival,setPaused} from './logic.mjs';
 const cv=document.getElementById('game'),ctx=cv.getContext('2d');
 const hud=document.getElementById('hud'),msg=document.getElementById('msg'),fill=document.getElementById('aurafill');
+const pauseLayer=document.getElementById('pauseLayer');
 let seed=67,stairs=makeStairs(400,seed),st=newGame(seed),anim=1,fromStep=0,fromLane=1,shake=0;
 const params=new URLSearchParams(location.search);
 if(params.has('shot')){ // deterministic screenshot state
@@ -132,7 +139,9 @@ function draw(){
  hud.innerHTML=`Step <b>${st.step}</b> - Score <b>${st.score}</b>${st.shield?' - SHIELD':''}<br>Combo x${st.combo} - vs Daniel ${aheadOfRival(st)>=0?'+':''}${aheadOfRival(st)}`;
  msg.textContent=st.message;fill.style.width=st.aura+'%';
 }
+function pause(paused){setPaused(st,paused);pauseLayer.setAttribute('aria-hidden',String(!st.paused));draw()}
 function step(dir){
+ if(st.paused)return;
  if(!st.alive){seed=(seed*31+17)%100000;stairs=makeStairs(400,seed);st=newGame(seed);fromStep=0;fromLane=1;anim=1;draw();return}
  fromStep=st.step;fromLane=st.lane;anim=0;
  move(st,stairs,dir,performance.now());
@@ -140,13 +149,16 @@ function step(dir){
 }
 let last=performance.now();
 function loop(now){const dt=now-last;last=now;
- if(anim<1)anim=Math.min(1,anim+dt/150);
- if(shake>0)shake=Math.max(0,shake-dt/90);
+ if(!st.paused){if(anim<1)anim=Math.min(1,anim+dt/150);
+ if(shake>0)shake=Math.max(0,shake-dt/90)}
  draw();requestAnimationFrame(loop)}
 document.getElementById('left').onclick=()=>step(-1);
 document.getElementById('up').onclick=()=>step(0);
 document.getElementById('right').onclick=()=>step(1);
+document.getElementById('resume').onclick=()=>pause(false);
+document.addEventListener('visibilitychange',()=>{if(document.hidden)pause(true)});
 addEventListener('keydown',e=>{
+ if(e.key.toLowerCase()==='p'){e.preventDefault();pause(!st.paused);return}
  if(e.key==='ArrowLeft'||e.key==='a')step(-1);
  else if(e.key==='ArrowRight'||e.key==='d')step(1);
  else if(e.key==='ArrowUp'||e.key==='w'||e.key===' ')step(0);

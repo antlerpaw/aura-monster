@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {makeStairs,newGame,move,auraRank,aheadOfRival,seeded} from '../logic.mjs';
+import {makeStairs,newGame,move,auraRank,aheadOfRival,seeded,setPaused} from '../logic.mjs';
 
 test('stairs are deterministic and lanes stay in range',()=>{
   const a=makeStairs(200,67),b=makeStairs(200,67);
@@ -40,6 +40,21 @@ test('ranks climb with steps',()=>{
 test('dead game ignores moves',()=>{
   const stairs=makeStairs(50,67);let st=newGame(67);st.alive=false;
   move(st,stairs,1,0);assert.equal(st.step,0);
+});
+
+test('pause freezes moves and resume restores normal play',()=>{
+  const stairs=makeStairs(100,67),st=newGame(67);
+  const before={step:st.step,lane:st.lane,aura:st.aura,score:st.score};
+  assert.equal(setPaused(st,true),st);assert.equal(st.paused,true);
+  move(st,stairs,stairs[1].lane-st.lane,500);
+  assert.deepEqual({step:st.step,lane:st.lane,aura:st.aura,score:st.score},before);
+  setPaused(st,false);assert.equal(st.paused,false);
+  move(st,stairs,stairs[1].lane-st.lane,800);
+  assert.equal(st.step,1);
+});
+test('finished games cannot be paused or resumed',()=>{
+  const st=newGame(1);st.alive=false;
+  setPaused(st,true);assert.equal(st.paused,false);
 });
 
 test('shared locker cosmetics badge + trail halo',async()=>{

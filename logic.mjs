@@ -13,12 +13,18 @@ export function makeStairs(count=200,seed=67){
   return stairs;
 }
 export function newGame(seed=67){
-  return {seed,step:0,lane:1,aura:50,score:0,combo:0,bestCombo:0,alive:true,
+  return {seed,step:0,lane:1,aura:50,score:0,combo:0,bestCombo:0,alive:true,paused:false,
     rivalStep:0,time:0,lastMoveAt:0,shield:0,message:'Climb. Do not lose the aura.'};
+}
+export function setPaused(state,paused){
+  if(!state.alive||state.paused===paused)return state;
+  state.paused=paused;
+  state.message=paused?'Paused. Press P or tap Resume to continue.':'Climb. Do not lose the aura.';
+  return state;
 }
 // dir -1 left, +1 right, 0 straight up. Correct lane = next stair lane.
 export function move(state,stairs,dir,now=0){
-  if(!state.alive) return state;
+  if(!state.alive||state.paused) return state;
   const next=stairs[state.step+1];
   if(!next){state.alive=false;state.message='Top of the stairs. Aura maxed.';return state}
   const target=Math.max(0,Math.min(2,state.lane+dir));

@@ -119,6 +119,8 @@ function draw(){
   if(i===st.rivalStep)drawDaniel(laneX(s.rivalLane),y-34,0.85);
  }
  drawMonster(laneX(curLane),baseY-52,Math.min(1.15,W/380),t,st.aura);
+ if(st.shield){ctx.strokeStyle='#7dffcb';ctx.lineWidth=3;ctx.setLineDash([8,6]);
+  ctx.beginPath();ctx.ellipse(laneX(curLane),baseY-52,58,66,0,0,7);ctx.stroke();ctx.setLineDash([])}
  ctx.restore();
  if(!st.alive){ctx.fillStyle='rgba(10,6,24,.72)';ctx.fillRect(0,0,W,H);
   ctx.fillStyle='#ffd84d';ctx.textAlign='center';ctx.font='900 34px system-ui';
@@ -127,7 +129,7 @@ function draw(){
   ctx.fillText(`Step ${st.step} - Score ${st.score} - Best combo ${st.bestCombo}`,W/2,H*0.47);
   ctx.fillText(st.message,W/2,H*0.53);
   ctx.font='900 16px system-ui';ctx.fillText('Tap any button to climb again',W/2,H*0.60)}
- hud.innerHTML=`Step <b>${st.step}</b> - Score <b>${st.score}</b><br>Combo x${st.combo} - vs Daniel ${aheadOfRival(st)>=0?'+':''}${aheadOfRival(st)}`;
+ hud.innerHTML=`Step <b>${st.step}</b> - Score <b>${st.score}</b>${st.shield?' - SHIELD':''}<br>Combo x${st.combo} - vs Daniel ${aheadOfRival(st)>=0?'+':''}${aheadOfRival(st)}`;
  msg.textContent=st.message;fill.style.width=st.aura+'%';
 }
 function step(dir){

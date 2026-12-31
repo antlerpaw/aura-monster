@@ -47,3 +47,23 @@ test('shared locker cosmetics badge + trail halo',async()=>{
  const h=fs.readFileSync(new URL('../index.html',import.meta.url),'utf8');
  assert.ok(h.includes('pawverse/locker.js'));assert.ok(h.includes('data-game="aura"'));
  assert.ok(h.includes('PawLocker.colors()'));});
+
+test('combo shield grants at 20 and absorbs one hazard',()=>{
+  const stairs=makeStairs(400,67);let st=newGame(67);
+  for(let i=0;i<20;i++)move(st,stairs,stairs[st.step+1].lane-st.lane,i*300);
+  assert.equal(st.shield,1);
+  // walk to next hazard, aura must not drop on that step
+  let guard=0;
+  while(!['cracked','banana','spike'].includes(stairs[st.step+1].kind)&&guard++<200)
+    move(st,stairs,stairs[st.step+1].lane-st.lane,10000+guard*300);
+  const before=st.aura,comboBefore=st.combo;
+  move(st,stairs,stairs[st.step+1].lane-st.lane,99999);
+  assert.equal(st.shield,0);assert.ok(st.aura>=before-0||st.aura===before);
+  assert.ok(st.combo>comboBefore); // banana no longer resets combo through shield
+  assert.match(st.message,/Shield ate/);
+});
+test('no shield before combo 20',()=>{
+  const stairs=makeStairs(100,67);let st=newGame(67);
+  for(let i=0;i<19;i++)move(st,stairs,stairs[st.step+1].lane-st.lane,i*300);
+  assert.equal(st.shield,0);
+});

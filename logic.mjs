@@ -14,7 +14,7 @@ export function makeStairs(count=200,seed=67){
 }
 export function newGame(seed=67){
   return {seed,step:0,lane:1,aura:50,score:0,combo:0,bestCombo:0,alive:true,
-    rivalStep:0,time:0,lastMoveAt:0,message:'Climb. Do not lose the aura.'};
+    rivalStep:0,time:0,lastMoveAt:0,shield:0,message:'Climb. Do not lose the aura.'};
 }
 // dir -1 left, +1 right, 0 straight up. Correct lane = next stair lane.
 export function move(state,stairs,dir,now=0){
@@ -31,9 +31,12 @@ export function move(state,stairs,dir,now=0){
   }
   state.lane=target; state.step++;
   state.combo++; state.bestCombo=Math.max(state.bestCombo,state.combo);
+  if(state.combo%20===0&&state.shield<1){state.shield=1;state.message='Combo shield up. One hazard is free.'}
   let gain=10+Math.min(40,state.combo);
   if(dt>0&&dt<420) gain+=8; // fast rhythm bonus
+  const hazard={cracked:9,banana:13,spike:16}[next.kind];
   if(next.kind==='aura'){state.aura=Math.min(100,state.aura+18);gain+=25;state.message='Aura orb. +1000 aura.'}
+  else if(hazard&&state.shield>0){state.shield--;state.message='Shield ate the '+next.kind+'. Aura untouched.'}
   else if(next.kind==='cracked'){state.aura-=9;state.message='Cracked step. Aura leaking.'}
   else if(next.kind==='banana'){state.aura-=13;state.combo=0;state.message='Banana. Daniel is laughing.'}
   else if(next.kind==='spike'){state.aura-=16;state.message='Spikes. Aura dented.'}

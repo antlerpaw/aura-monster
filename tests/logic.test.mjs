@@ -117,6 +117,46 @@ test('no shield before combo 20',()=>{
   assert.equal(st.shield,0);
 });
 
+test('rank milestone grants one last chance and fatal aura loss consumes it',()=>{
+  const stairs=Array.from({length:33},(_,step)=>({step,lane:1,kind:'plain'}));
+  stairs[31].kind='spike';
+  const st=newGame();
+  st.step=29;st.aura=10;st.combo=7;st.bestCombo=7;
+  move(st,stairs,0,300);
+  assert.equal(st.step,30);
+  assert.equal(st.lastChance,1);
+  assert.equal(st.aura,11);
+  assert.equal(st.alive,true);
+  assert.equal(st.combo,8);
+  move(st,stairs,0,600);
+  assert.equal(st.combo,0);
+  assert.equal(st.aura,25);
+  assert.equal(st.lastChance,0);
+  assert.equal(st.alive,true);
+  assert.match(st.message,/Last chance/);
+});
+test('last chance is one-use, and fatal aura loss still ends a run without it',()=>{
+  const stairs=Array.from({length:33},(_,step)=>({step,lane:1,kind:'plain'}));
+  stairs[30].kind='spike';stairs[31].kind='spike';stairs[32].kind='spike';
+  const st=newGame();st.step=29;st.aura=10;
+  move(st,stairs,0,300);
+  move(st,stairs,0,600);
+  assert.equal(st.lastChance,0);
+  assert.equal(st.aura,9);
+  st.aura=10;
+  move(st,stairs,0,900);
+  assert.equal(st.alive,false);
+  assert.equal(st.aura,0);
+  assert.match(st.message,/Aura zero/);
+});
+test('last chance is unavailable before reaching a qualifying milestone',()=>{
+  const stairs=[{step:0,lane:1,kind:'plain'},{step:1,lane:1,kind:'spike'}];
+  const st=newGame();st.aura=10;
+  move(st,stairs,0,300);
+  assert.equal(st.alive,false);
+  assert.equal(st.lastChance,0);
+});
+
 test('challenge rewards trigger once at targets and persist within the run',()=>{
   const st=newGame();
   st.step=30;st.bestCombo=15;

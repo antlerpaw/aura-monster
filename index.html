@@ -149,7 +149,7 @@ function draw(){
   const gains=[summary.newBestStep?'NEW STEP RECORD':'',summary.newBestScore?'NEW SCORE RECORD':'',summary.newBestCombo?'NEW COMBO RECORD':''].filter(Boolean).join(' · ');
   if(gains){ctx.fillStyle='#7dffcb';ctx.fillText(gains,W/2,H*0.595)}
   ctx.font='900 16px system-ui';ctx.fillText('Tap any button to climb again',W/2,H*0.60)}
- hud.innerHTML=`Step <b>${st.step}</b> - Score <b>${st.score}</b>${st.shield?' - SHIELD':''}<br>Combo x${st.combo} - vs Daniel ${aheadOfRival(st)>=0?'+':''}${aheadOfRival(st)}`;
+ hud.innerHTML=`Step <b>${st.step}</b> - Score <b>${st.score}</b>${st.shield?' - SHIELD':''}<br>Combo x${st.combo} - vs Daniel ${aheadOfRival(st)>=0?'+':''}${aheadOfRival(st)}<br>Last chance: <b>${st.lastChance?'READY':'—'}</b>`;
  challengeList.innerHTML=CHALLENGES.map((c,i)=>{const n=Math.min(c.target,st.challengeProgress?.[i]||0),done=st.challengeClaimed?.[i];
   return `<div class="challenge ${done?'done':''}"><span>${c.label}: ${n}/${c.target} ${c.unit}</span><b>${done?'✓ odebrano':`+${c.reward} pkt`}</b></div>`}).join('');
  msg.textContent=st.message;fill.style.width=st.aura+'%';

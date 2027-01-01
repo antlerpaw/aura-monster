@@ -13,7 +13,7 @@ export function makeStairs(count=200,seed=67){
   return stairs;
 }
 export function newGame(seed=67){
-  return {seed,step:0,lane:1,aura:50,score:0,combo:0,bestCombo:0,alive:true,paused:false,
+  return {seed,step:0,lane:1,aura:50,score:0,combo:0,bestCombo:0,alive:true,paused:false,lastChance:0,
     rivalStep:0,time:0,lastMoveAt:0,shield:0,milestones:[],challengeProgress:[0,0,0],challengeClaimed:[false,false,false],message:'Wspinaj się i chroń aurę.'};
 }
 export const CHALLENGES=[
@@ -59,7 +59,8 @@ export function move(state,stairs,dir,now=0){
   state.lane=target; state.step++;
   state.combo++; state.bestCombo=Math.max(state.bestCombo,state.combo);
   const milestone=milestoneAt(state.step);
-  if(milestone){state.milestones.push(milestone);state.message=`Milestone: ${milestone.label}!`;}
+  if(milestone){state.milestones.push(milestone);state.message=`Milestone: ${milestone.label}!`;
+    if(milestone.step>=30&&state.lastChance<1){state.lastChance=1;state.message='Milestone reward: last chance ready.';}}
   if(state.combo%20===0&&state.shield<1){state.shield=1;state.message='Combo shield up. One hazard is free.'}
   let gain=10+Math.min(40,state.combo);
   if(dt>0&&dt<420) gain+=8; // fast rhythm bonus
@@ -74,7 +75,8 @@ export function move(state,stairs,dir,now=0){
   updateChallenges(state,next.kind);
   // Rival Daniel climbs at a steady, slightly wobbly pace.
   state.rivalStep=Math.max(0,Math.floor(state.step*0.92+Math.sin(state.step/7)*2));
-  if(state.aura<=0){state.aura=0;state.alive=false;state.message='Aura zero. Daniel wins this one.'}
+  if(state.aura<=0&&state.lastChance>0){state.aura=25;state.lastChance--;state.combo=0;state.message='Last chance! Aura restored to 25.'}
+  else if(state.aura<=0){state.aura=0;state.alive=false;state.message='Aura zero. Daniel wins this one.'}
   else if(state.step===stairs.length-1){state.alive=false;state.message='Top of the stairs. Aura maxed.'}
   return state;
 }

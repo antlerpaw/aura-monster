@@ -13,6 +13,8 @@ Play: https://antlerpaw.github.io/aura-monster/
 - Land on the next stair (the green outline). A wrong lane ends the run.
 - Aura orbs restore aura. Cracked steps, bananas and spikes drain it.
   Aura at zero means Daniel wins this one.
+- Reach step 30 or a later rank milestone to earn one last-chance save. It
+  restores 25 aura on a fatal hit, resets the combo, and can be held only once.
 - Fast rhythm steps and long combos score more.
 - Reach steps 10, 30, 60, 100 and 150 to earn rank milestones. Personal best
   step, score and combo are saved in this browser and shown between runs.
@@ -23,6 +25,7 @@ Play: https://antlerpaw.github.io/aura-monster/
   aura flame halo, horns, one big eye), seeded stairs, rival Daniel,
   aura meter, combo scoring, phone portrait layout, logic tests.
 - 2027-01-01: rank milestones, persistent personal records, and run summaries.
+- 2027-01-01: milestone-earned last chance, a one-use automatic aura rescue.
 
 ## Development
 

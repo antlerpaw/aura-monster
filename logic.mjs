@@ -75,6 +75,7 @@ export function move(state,stairs,dir,now=0){
   // Rival Daniel climbs at a steady, slightly wobbly pace.
   state.rivalStep=Math.max(0,Math.floor(state.step*0.92+Math.sin(state.step/7)*2));
   if(state.aura<=0){state.aura=0;state.alive=false;state.message='Aura zero. Daniel wins this one.'}
+  else if(state.step===stairs.length-1){state.alive=false;state.message='Top of the stairs. Aura maxed.'}
   return state;
 }
 export function auraRank(score,step){

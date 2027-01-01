@@ -42,6 +42,15 @@ test('dead game ignores moves',()=>{
   move(st,stairs,1,0);assert.equal(st.step,0);
 });
 
+test('reaching the final stair ends the run immediately',()=>{
+  const stairs=[{step:0,lane:1,kind:'plain'},{step:1,lane:1,kind:'plain'}];
+  const st=newGame(67);
+  move(st,stairs,0,300);
+  assert.equal(st.step,1);
+  assert.equal(st.alive,false);
+  assert.match(st.message,/Top of the stairs/);
+});
+
 test('pause freezes moves and resume restores normal play',()=>{
   const stairs=makeStairs(100,67),st=newGame(67);
   const before={step:st.step,lane:st.lane,aura:st.aura,score:st.score};

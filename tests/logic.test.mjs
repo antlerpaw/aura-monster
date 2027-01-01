@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {makeStairs,newGame,move,auraRank,aheadOfRival,seeded,setPaused,milestoneAt,runSummary,updateRecord,loadRecord,saveRecord} from '../logic.mjs';
+import {makeStairs,newGame,move,auraRank,aheadOfRival,seeded,setPaused,milestoneAt,runSummary,updateRecord,loadRecord,saveRecord,updateChallenges,CHALLENGES} from '../logic.mjs';
 
 test('stairs are deterministic and lanes stay in range',()=>{
   const a=makeStairs(200,67),b=makeStairs(200,67);
@@ -106,4 +106,37 @@ test('no shield before combo 20',()=>{
   const stairs=makeStairs(100,67);let st=newGame(67);
   for(let i=0;i<19;i++)move(st,stairs,stairs[st.step+1].lane-st.lane,i*300);
   assert.equal(st.shield,0);
+});
+
+test('challenge rewards trigger once at targets and persist within the run',()=>{
+  const st=newGame();
+  st.step=30;st.bestCombo=15;
+  const first=updateChallenges(st,'plain');
+  assert.equal(first,220);
+  assert.deepEqual(st.challengeClaimed,[true,true,false]);
+  assert.equal(updateChallenges(st,'plain'),0);
+  assert.equal(st.score,220);
+  assert.equal(CHALLENGES[2].target,3);
+});
+test('orb challenge counts only aura steps and grants its reward on the third',()=>{
+  const st=newGame();
+  assert.equal(updateChallenges(st,'plain'),0);
+  assert.equal(updateChallenges(st,'aura'),0);
+  updateChallenges(st,'aura');
+  assert.equal(updateChallenges(st,'aura'),150);
+  assert.deepEqual(st.challengeProgress,[0,0,3]);
+  assert.equal(st.challengeClaimed[2],true);
+});
+test('normal movement advances climb challenge and includes reward in score',()=>{
+  const stairs=makeStairs(100,67),st=newGame();
+  for(let i=0;i<30;i++)move(st,stairs,stairs[st.step+1].lane-st.lane,i*300);
+  assert.equal(st.challengeProgress[0],30);
+  assert.equal(st.challengeClaimed[0],true);
+  assert.ok(st.score>=120);
+});
+test('challenge updater tolerates older state objects and does not double claim',()=>{
+  const st={step:2,bestCombo:0,score:5};
+  updateChallenges(st,'plain');
+  assert.deepEqual(st.challengeProgress,[2,0,0]);
+  assert.deepEqual(st.challengeClaimed,[false,false,false]);
 });

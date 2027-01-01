@@ -14,7 +14,28 @@ export function makeStairs(count=200,seed=67){
 }
 export function newGame(seed=67){
   return {seed,step:0,lane:1,aura:50,score:0,combo:0,bestCombo:0,alive:true,paused:false,
-    rivalStep:0,time:0,lastMoveAt:0,shield:0,milestones:[],message:'Climb. Do not lose the aura.'};
+    rivalStep:0,time:0,lastMoveAt:0,shield:0,milestones:[],challengeProgress:[0,0,0],challengeClaimed:[false,false,false],message:'Wspinaj się i chroń aurę.'};
+}
+export const CHALLENGES=[
+  {id:'climb',label:'Wspinacz',target:30,unit:'kroków',reward:120},
+  {id:'combo',label:'Rytm aury',target:15,unit:'combo',reward:100},
+  {id:'orbs',label:'Łowca kul',target:3,unit:'kul aury',reward:150},
+];
+export function updateChallenges(state,kind){
+  if(!state.challengeProgress)state.challengeProgress=[0,0,0];
+  if(!state.challengeClaimed)state.challengeClaimed=[false,false,false];
+  const oldScore=state.score;
+  CHALLENGES.forEach((challenge,i)=>{
+    if(state.challengeClaimed[i])return;
+    if(i===0)state.challengeProgress[i]=state.step;
+    if(i===1)state.challengeProgress[i]=Math.max(state.challengeProgress[i],state.bestCombo);
+    if(i===2&&kind==='aura')state.challengeProgress[i]++;
+    if(state.challengeProgress[i]>=challenge.target){
+      state.challengeClaimed[i]=true;state.score+=challenge.reward;
+      state.message=`Wyzwanie ukończone: ${challenge.label}! +${challenge.reward} pkt`;
+    }
+  });
+  return state.score-oldScore;
 }
 export function setPaused(state,paused){
   if(!state.alive||state.paused===paused)return state;
@@ -50,6 +71,7 @@ export function move(state,stairs,dir,now=0){
   else if(next.kind==='spike'){state.aura-=16;state.message='Spikes. Aura dented.'}
   else {state.aura=Math.min(100,state.aura+1);state.message=state.combo%20===0?'Aura farming.':state.message}
   state.score+=gain;
+  updateChallenges(state,next.kind);
   // Rival Daniel climbs at a steady, slightly wobbly pace.
   state.rivalStep=Math.max(0,Math.floor(state.step*0.92+Math.sin(state.step/7)*2));
   if(state.aura<=0){state.aura=0;state.alive=false;state.message='Aura zero. Daniel wins this one.'}

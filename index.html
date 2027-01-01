@@ -18,6 +18,10 @@ canvas{flex:1;width:100%;min-height:0;touch-action:none;display:block}
 #challenges{margin:2px 14px 4px;padding:6px 9px;border:1px solid #51446f;border-radius:12px;background:#211a35;font-size:11px}
 #challenges>strong{color:#ffd84d;display:block;margin-bottom:3px;font-size:12px}
 .challenge{display:flex;justify-content:space-between;gap:8px;line-height:1.35}.challenge b{color:#7dffcb;white-space:nowrap}.challenge.done span{opacity:.7}
+#upgradePanel{display:none;margin:3px 14px 5px;padding:7px 9px;border:2px solid #ffd84d;border-radius:12px;background:#302449;font-size:11px}
+#upgradePanel[aria-hidden="false"]{display:block}#upgradePanel>strong{display:block;color:#ffd84d;margin-bottom:4px;font-size:12px}
+#upgradeChoices{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}#upgradeChoices button{font-size:11px;padding:7px 3px;border:1px solid #14101f;border-radius:9px;box-shadow:none;line-height:1.2}
+#upgradeChoices button span{display:block;font-weight:600;margin-top:3px}#upgradePanel .upgradeOwned{color:#7dffcb}
 #pauseLayer{position:fixed;inset:0;z-index:10;display:none;place-items:center;background:rgba(10,6,24,.78);padding:24px}
 #pauseLayer[aria-hidden="false"]{display:grid}
 #pauseCard{max-width:320px;text-align:center;background:#241b45;border:3px solid #ffd84d;border-radius:22px;padding:24px;box-shadow:0 8px 0 #14101f}
@@ -33,6 +37,7 @@ button:active{transform:translateY(4px);box-shadow:0 1px 0 #14101f}
 </style></head><body><a href="sz.html" style="position:fixed;top:8px;right:8px;z-index:99999;background:#000;color:#0f0;padding:6px 10px;border:1px solid #0f0;border-radius:999px;font:700 14px monospace;text-decoration:none">SZ</a><div id="wrap">
 <header><h1>AURA <span>MONSTER</span></h1><div id="hud"></div></header>
 <section id="challenges" aria-label="Wyzwania runu"><strong>Wyzwania runu</strong><div id="challengeList"></div></section>
+<section id="upgradePanel" aria-label="Ulepszenia runu" aria-hidden="true"><strong>Ulepszenie kamienia milowego — wybierz jedno</strong><div id="upgradeChoices"></div></section>
 <div id="aurabar"><div id="aurafill"></div></div>
 <canvas id="game" aria-label="Aura Monster stairs climber game"></canvas>
 <div id="msg" role="status"></div>
@@ -46,10 +51,11 @@ button:active{transform:translateY(4px);box-shadow:0 1px 0 #14101f}
 </div></div>
 <div id="pauseLayer" aria-hidden="true"><section id="pauseCard" role="dialog" aria-modal="true" aria-labelledby="pauseTitle"><h2 id="pauseTitle">Pauza</h2><p>Schody poczekają. Naciśnij P, aby wrócić.</p><button id="resume">Wznów</button></section></div>
 <script type="module">
-import {makeStairs,newGame,move,bankAura,auraRank,aheadOfRival,setPaused,loadRecord,saveRecord,updateRecord,runSummary,MILESTONES,CHALLENGES} from './logic.mjs';
+import {makeStairs,newGame,move,bankAura,auraRank,aheadOfRival,setPaused,loadRecord,saveRecord,updateRecord,runSummary,MILESTONES,CHALLENGES,UPGRADES,chooseUpgrade} from './logic.mjs';
 const cv=document.getElementById('game'),ctx=cv.getContext('2d');
 const hud=document.getElementById('hud'),msg=document.getElementById('msg'),fill=document.getElementById('aurafill'),recordEl=document.getElementById('record');
 const challengeList=document.getElementById('challengeList');
+const upgradePanel=document.getElementById('upgradePanel'),upgradeChoices=document.getElementById('upgradeChoices');
 const pauseLayer=document.getElementById('pauseLayer');
 let seed=67,stairs=makeStairs(400,seed),st=newGame(seed),anim=1,fromStep=0,fromLane=1,shake=0;
 let record=loadRecord(localStorage),runSaved=false;
@@ -157,6 +163,11 @@ function draw(){
  bankButton.textContent=st.bankUsed?'Bank aury użyty':st.combo<15?`Bankuj aurę · ${15-st.combo} combo do celu`:'Bankuj aurę · 15 combo → +25';
  challengeList.innerHTML=CHALLENGES.map((c,i)=>{const n=Math.min(c.target,st.challengeProgress?.[i]||0),done=st.challengeClaimed?.[i];
   return `<div class="challenge ${done?'done':''}"><span>${c.label}: ${n}/${c.target} ${c.unit}</span><b>${done?'✓ odebrano':`+${c.reward} pkt`}</b></div>`}).join('');
+ upgradePanel.setAttribute('aria-hidden',String(!st.upgradeChoices?.length));
+ upgradeChoices.innerHTML=(st.upgradeChoices||[]).map(id=>{const u=UPGRADES.find(item=>item.id===id);return u?`<button data-upgrade="${u.id}">${u.name}<span>${u.description}</span></button>`:''}).join('');
+ upgradeChoices.querySelectorAll('[data-upgrade]').forEach(button=>button.onclick=()=>{if(chooseUpgrade(st,button.dataset.upgrade))draw()});
+ const owned=(st.upgrades||[]).map(id=>UPGRADES.find(u=>u.id===id)?.name).filter(Boolean);
+ if(owned.length)hud.innerHTML+=`<br><span class="upgradeOwned">Ulepszenia: ${owned.join(' · ')}</span>`;
  msg.textContent=st.message;fill.style.width=st.aura+'%';
  const next=MILESTONES.find(item=>item.step>st.step);
  recordEl.textContent=`Personal best: step ${record.bestStep} · score ${record.bestScore} · combo ${record.bestCombo}${next?` · next rank at step ${next.step}`:' · all ranks earned'}`;
@@ -165,6 +176,7 @@ function draw(){
 function pause(paused){setPaused(st,paused);pauseLayer.setAttribute('aria-hidden',String(!st.paused));draw()}
 function step(dir){
  if(st.paused)return;
+ if(st.upgradeChoices?.length)return;
  if(!st.alive){seed=(seed*31+17)%100000;stairs=makeStairs(400,seed);st=newGame(seed);fromStep=0;fromLane=1;anim=1;runSaved=false;draw();return}
  fromStep=st.step;fromLane=st.lane;anim=0;
  move(st,stairs,dir,performance.now());

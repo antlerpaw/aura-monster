@@ -14,7 +14,22 @@ export function makeStairs(count=200,seed=67){
 }
 export function newGame(seed=67){
   return {seed,step:0,lane:1,aura:50,score:0,combo:0,bestCombo:0,alive:true,paused:false,lastChance:0,
-    rivalStep:0,time:0,lastMoveAt:0,shield:0,bankUsed:false,milestones:[],challengeProgress:[0,0,0],challengeClaimed:[false,false,false],message:'Wspinaj się i chroń aurę.'};
+    rivalStep:0,time:0,lastMoveAt:0,shield:0,bankUsed:false,milestones:[],challengeProgress:[0,0,0],challengeClaimed:[false,false,false],
+    upgradeChoices:[],upgrades:[],message:'Wspinaj się i chroń aurę.'};
+}
+export const UPGRADES=[
+  {id:'spark',name:'Iskra aury',description:'+8 aury za każdą kulę',milestone:30},
+  {id:'steady',name:'Pewny krok',description:'Mniejsze straty na przeszkodach',milestone:60},
+  {id:'rhythm',name:'Rytm wspinaczki',description:'+5 pkt za każdy poprawny krok',milestone:100},
+];
+export function chooseUpgrade(state,id){
+  if(!state.upgradeChoices?.includes(id))return false;
+  const upgrade=UPGRADES.find(item=>item.id===id);
+  if(!upgrade)return false;
+  state.upgradeChoices=state.upgradeChoices.filter(choice=>choice!==id);
+  state.upgrades.push(id);
+  state.message=`Ulepszenie: ${upgrade.name}. ${upgrade.description}.`;
+  return true;
 }
 // pex and senis: spend a long combo to bank a measured aura refill once per run.
 export function bankAura(state){
@@ -70,18 +85,22 @@ export function move(state,stairs,dir,now=0){
   state.combo++; state.bestCombo=Math.max(state.bestCombo,state.combo);
   const milestone=milestoneAt(state.step);
   if(milestone){state.milestones.push(milestone);state.message=`Milestone: ${milestone.label}!`;
+    const upgrade=UPGRADES.find(item=>item.milestone===state.step);
+    if(upgrade&&!state.upgrades?.includes(upgrade.id)&&!state.upgradeChoices?.includes(upgrade.id)){
+      state.upgradeChoices??=[];state.upgradeChoices.push(upgrade.id);
+    }
     if(milestone.step>=30&&state.lastChance<1){state.lastChance=1;state.message='Milestone reward: last chance ready.';}}
   if(state.combo%20===0&&state.shield<1){state.shield=1;state.message='Combo shield up. One hazard is free.'}
   let gain=10+Math.min(40,state.combo);
   if(dt>0&&dt<420) gain+=8; // fast rhythm bonus
   const hazard={cracked:9,banana:13,spike:16}[next.kind];
-  if(next.kind==='aura'){state.aura=Math.min(100,state.aura+18);gain+=25;state.message='Aura orb. +1000 aura.'}
+  if(next.kind==='aura'){state.aura=Math.min(100,state.aura+18+(state.upgrades?.includes('spark')?8:0));gain+=25;state.message='Aura orb. +26 aura.'}
   else if(hazard&&state.shield>0){state.shield--;state.message='Shield ate the '+next.kind+'. Aura untouched.'}
-  else if(next.kind==='cracked'){state.aura-=9;state.message='Cracked step. Aura leaking.'}
-  else if(next.kind==='banana'){state.aura-=13;state.combo=0;state.message='Banana. Daniel is laughing.'}
-  else if(next.kind==='spike'){state.aura-=16;state.message='Spikes. Aura dented.'}
+  else if(next.kind==='cracked'){state.aura-=state.upgrades?.includes('steady')?5:9;state.message='Cracked step. Aura leaking.'}
+  else if(next.kind==='banana'){state.aura-=state.upgrades?.includes('steady')?8:13;state.combo=0;state.message='Banana. Daniel is laughing.'}
+  else if(next.kind==='spike'){state.aura-=state.upgrades?.includes('steady')?10:16;state.message='Spikes. Aura dented.'}
   else {state.aura=Math.min(100,state.aura+1);state.message=state.combo%20===0?'Aura farming.':state.message}
-  state.score+=gain;
+  state.score+=gain+(state.upgrades?.includes('rhythm')?5:0);
   updateChallenges(state,next.kind);
   // Rival Daniel climbs at a steady, slightly wobbly pace.
   state.rivalStep=Math.max(0,Math.floor(state.step*0.92+Math.sin(state.step/7)*2));

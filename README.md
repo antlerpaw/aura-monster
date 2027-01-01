@@ -21,6 +21,9 @@ Play: https://antlerpaw.github.io/aura-monster/
   after the run ends, or at full aura.
 - Reach steps 10, 30, 60, 100 and 150 to earn rank milestones. Personal best
   step, score and combo are saved in this browser and shown between runs.
+- At steps 30, 60 and 100, choose one run upgrade: stronger aura orbs,
+  reduced hazard damage, or extra points per step. Movement pauses until you
+  choose, and owned upgrades stay active for the rest of that run.
 
 ## News
 
@@ -30,6 +33,7 @@ Play: https://antlerpaw.github.io/aura-monster/
 - 2027-01-01: rank milestones, persistent personal records, and run summaries.
 - 2027-01-01: milestone-earned last chance, a one-use automatic aura rescue.
 - 2027-01-01: one-use aura bank, converting combo into a controlled recovery.
+- 2027-01-01: milestone upgrade choices that change aura, hazard and score rules.
 
 ## Development
 

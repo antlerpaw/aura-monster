@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {makeStairs,newGame,move,bankAura,auraRank,aheadOfRival,seeded,setPaused,milestoneAt,runSummary,updateRecord,loadRecord,saveRecord,updateChallenges,CHALLENGES} from '../logic.mjs';
+import {makeStairs,newGame,move,bankAura,auraRank,aheadOfRival,seeded,setPaused,milestoneAt,runSummary,updateRecord,loadRecord,saveRecord,updateChallenges,CHALLENGES,UPGRADES,chooseUpgrade} from '../logic.mjs';
 
 test('stairs are deterministic and lanes stay in range',()=>{
   const a=makeStairs(200,67),b=makeStairs(200,67);
@@ -203,4 +203,34 @@ test('aura bank rejects insufficient combo, full aura, paused, and ended runs',(
   st.aura=50;st.paused=true;assert.equal(bankAura(st),false);
   st.paused=false;st.alive=false;assert.equal(bankAura(st),false);
   assert.equal(st.combo,20);assert.equal(st.aura,50);assert.equal(st.score,0);
+});
+
+test('milestones unlock distinct run upgrades and choice applies once',()=>{
+  assert.deepEqual(UPGRADES.map(u=>u.milestone),[30,60,100]);
+  const stairs=Array.from({length:102},(_,step)=>({step,lane:1,kind:'plain'}));
+  const st=newGame();
+  for(let i=0;i<30;i++)move(st,stairs,0,i*300);
+  assert.deepEqual(st.upgradeChoices,['spark']);
+  assert.equal(st.upgrades.includes('spark'),false);
+  assert.equal(chooseUpgrade(st,'spark'),true);
+  assert.deepEqual(st.upgradeChoices,[]);assert.deepEqual(st.upgrades,['spark']);
+  assert.equal(chooseUpgrade(st,'spark'),false);
+  for(let i=30;i<60;i++)move(st,stairs,0,i*300);
+  assert.deepEqual(st.upgradeChoices,['steady']);
+  assert.equal(chooseUpgrade(st,'rhythm'),false);
+  assert.equal(chooseUpgrade(st,'steady'),true);
+  for(let i=60;i<100;i++)move(st,stairs,0,i*300);
+  assert.deepEqual(st.upgradeChoices,['rhythm']);
+});
+test('spark, steady and rhythm upgrades change their matching gameplay rewards',()=>{
+  const baseOrb=[{step:0,lane:1,kind:'plain'},{step:1,lane:1,kind:'aura'}];
+  const boosted=newGame();boosted.upgrades=['spark'];move(boosted,baseOrb,0,300);
+  assert.equal(boosted.aura,76);
+  const baseHazard=[{step:0,lane:1,kind:'plain'},{step:1,lane:1,kind:'spike'}];
+  const steady=newGame();steady.upgrades=['steady'];move(steady,baseHazard,0,300);
+  assert.equal(steady.aura,40);
+  const plain=newGame(),rhythm=newGame();rhythm.upgrades=['rhythm'];
+  move(plain,[{step:0,lane:1,kind:'plain'},{step:1,lane:1,kind:'plain'}],0,300);
+  move(rhythm,[{step:0,lane:1,kind:'plain'},{step:1,lane:1,kind:'plain'}],0,300);
+  assert.equal(rhythm.score,plain.score+5);
 });

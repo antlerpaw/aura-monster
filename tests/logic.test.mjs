@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {makeStairs,newGame,move,auraRank,aheadOfRival,seeded,setPaused,milestoneAt,runSummary,updateRecord,loadRecord,saveRecord,updateChallenges,CHALLENGES} from '../logic.mjs';
+import {makeStairs,newGame,move,bankAura,auraRank,aheadOfRival,seeded,setPaused,milestoneAt,runSummary,updateRecord,loadRecord,saveRecord,updateChallenges,CHALLENGES} from '../logic.mjs';
 
 test('stairs are deterministic and lanes stay in range',()=>{
   const a=makeStairs(200,67),b=makeStairs(200,67);
@@ -188,4 +188,19 @@ test('challenge updater tolerates older state objects and does not double claim'
   updateChallenges(st,'plain');
   assert.deepEqual(st.challengeProgress,[2,0,0]);
   assert.deepEqual(st.challengeClaimed,[false,false,false]);
+});
+
+test('aura bank trades 15 combo for 25 aura and a score bonus once per run',()=>{
+  const st=newGame();st.combo=22;st.aura=70;
+  assert.equal(bankAura(st),true);
+  assert.equal(st.combo,7);assert.equal(st.aura,95);assert.equal(st.score,40);
+  assert.equal(st.bankUsed,true);assert.equal(bankAura(st),false);
+  assert.equal(st.aura,95);assert.equal(st.score,40);
+});
+test('aura bank rejects insufficient combo, full aura, paused, and ended runs',()=>{
+  const st=newGame();st.combo=14;st.aura=50;assert.equal(bankAura(st),false);
+  st.combo=20;st.aura=100;assert.equal(bankAura(st),false);
+  st.aura=50;st.paused=true;assert.equal(bankAura(st),false);
+  st.paused=false;st.alive=false;assert.equal(bankAura(st),false);
+  assert.equal(st.combo,20);assert.equal(st.aura,50);assert.equal(st.score,0);
 });

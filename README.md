@@ -16,6 +16,9 @@ Play: https://antlerpaw.github.io/aura-monster/
 - Reach step 30 or a later rank milestone to earn one last-chance save. It
   restores 25 aura on a fatal hit, resets the combo, and can be held only once.
 - Fast rhythm steps and long combos score more.
+- At 15 combo, bank aura once per run: spend 15 combo for up to 25 aura and
+  40 points. Tap the bank button or press B. It is unavailable while paused,
+  after the run ends, or at full aura.
 - Reach steps 10, 30, 60, 100 and 150 to earn rank milestones. Personal best
   step, score and combo are saved in this browser and shown between runs.
 
@@ -26,6 +29,7 @@ Play: https://antlerpaw.github.io/aura-monster/
   aura meter, combo scoring, phone portrait layout, logic tests.
 - 2027-01-01: rank milestones, persistent personal records, and run summaries.
 - 2027-01-01: milestone-earned last chance, a one-use automatic aura rescue.
+- 2027-01-01: one-use aura bank, converting combo into a controlled recovery.
 
 ## Development
 

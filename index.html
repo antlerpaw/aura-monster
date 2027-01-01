@@ -24,6 +24,7 @@ canvas{flex:1;width:100%;min-height:0;touch-action:none;display:block}
 #pauseCard h2{margin:0 0 8px;color:#ffd84d;font-size:30px}#pauseCard p{margin:0 0 18px}
 #resume{font-size:18px;padding:12px 24px;background:#7dffcb}
 #controls{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;padding:8px 14px calc(12px + env(safe-area-inset-bottom))}
+#bankRow{padding:0 14px 4px}#bank{width:100%;font-size:14px;padding:9px;background:#7dffcb}#bank:disabled{opacity:.45;cursor:default;box-shadow:none}
 button{font:inherit;font-weight:900;font-size:20px;padding:16px 4px;border-radius:18px;border:3px solid #14101f;
  background:#ffd84d;color:#14101f;box-shadow:0 5px 0 #14101f;cursor:pointer}
 button:active{transform:translateY(4px);box-shadow:0 1px 0 #14101f}
@@ -37,6 +38,7 @@ button:active{transform:translateY(4px);box-shadow:0 1px 0 #14101f}
 <div id="msg" role="status"></div>
 <div id="record" aria-live="polite"></div>
 <div class="small">Dotknij lewo / góra / prawo, przesuń palcem lub użyj strzałek. Traf na kolejny stopień. Zbieraj kule aury, omijaj przeszkody i wyprzedź Daniela.</div>
+<div id="bankRow"><button id="bank" aria-label="Bank aura for 15 combo">Bankuj aurę · 15 combo → +25</button></div>
 <div id="controls">
 <button id="left" aria-label="Step left">&#8598;</button>
 <button id="up" aria-label="Step up">&#8593;</button>
@@ -44,7 +46,7 @@ button:active{transform:translateY(4px);box-shadow:0 1px 0 #14101f}
 </div></div>
 <div id="pauseLayer" aria-hidden="true"><section id="pauseCard" role="dialog" aria-modal="true" aria-labelledby="pauseTitle"><h2 id="pauseTitle">Pauza</h2><p>Schody poczekają. Naciśnij P, aby wrócić.</p><button id="resume">Wznów</button></section></div>
 <script type="module">
-import {makeStairs,newGame,move,auraRank,aheadOfRival,setPaused,loadRecord,saveRecord,updateRecord,runSummary,MILESTONES,CHALLENGES} from './logic.mjs';
+import {makeStairs,newGame,move,bankAura,auraRank,aheadOfRival,setPaused,loadRecord,saveRecord,updateRecord,runSummary,MILESTONES,CHALLENGES} from './logic.mjs';
 const cv=document.getElementById('game'),ctx=cv.getContext('2d');
 const hud=document.getElementById('hud'),msg=document.getElementById('msg'),fill=document.getElementById('aurafill'),recordEl=document.getElementById('record');
 const challengeList=document.getElementById('challengeList');
@@ -150,6 +152,9 @@ function draw(){
   if(gains){ctx.fillStyle='#7dffcb';ctx.fillText(gains,W/2,H*0.595)}
   ctx.font='900 16px system-ui';ctx.fillText('Tap any button to climb again',W/2,H*0.60)}
  hud.innerHTML=`Step <b>${st.step}</b> - Score <b>${st.score}</b>${st.shield?' - SHIELD':''}<br>Combo x${st.combo} - vs Daniel ${aheadOfRival(st)>=0?'+':''}${aheadOfRival(st)}<br>Last chance: <b>${st.lastChance?'READY':'—'}</b>`;
+ const bankButton=document.getElementById('bank');
+ bankButton.disabled=!st.alive||st.paused||st.bankUsed||st.combo<15||st.aura>=100;
+ bankButton.textContent=st.bankUsed?'Bank aury użyty':st.combo<15?`Bankuj aurę · ${15-st.combo} combo do celu`:'Bankuj aurę · 15 combo → +25';
  challengeList.innerHTML=CHALLENGES.map((c,i)=>{const n=Math.min(c.target,st.challengeProgress?.[i]||0),done=st.challengeClaimed?.[i];
   return `<div class="challenge ${done?'done':''}"><span>${c.label}: ${n}/${c.target} ${c.unit}</span><b>${done?'✓ odebrano':`+${c.reward} pkt`}</b></div>`}).join('');
  msg.textContent=st.message;fill.style.width=st.aura+'%';
@@ -174,9 +179,11 @@ document.getElementById('left').onclick=()=>step(-1);
 document.getElementById('up').onclick=()=>step(0);
 document.getElementById('right').onclick=()=>step(1);
 document.getElementById('resume').onclick=()=>pause(false);
+document.getElementById('bank').onclick=()=>{if(bankAura(st))draw()};
 document.addEventListener('visibilitychange',()=>{if(document.hidden)pause(true)});
 addEventListener('keydown',e=>{
  if(e.key.toLowerCase()==='p'){e.preventDefault();pause(!st.paused);return}
+ if(e.key.toLowerCase()==='b'){e.preventDefault();if(bankAura(st))draw();return}
  if(e.key==='ArrowLeft'||e.key==='a')step(-1);
  else if(e.key==='ArrowRight'||e.key==='d')step(1);
  else if(e.key==='ArrowUp'||e.key==='w'||e.key===' ')step(0);

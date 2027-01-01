@@ -14,7 +14,17 @@ export function makeStairs(count=200,seed=67){
 }
 export function newGame(seed=67){
   return {seed,step:0,lane:1,aura:50,score:0,combo:0,bestCombo:0,alive:true,paused:false,lastChance:0,
-    rivalStep:0,time:0,lastMoveAt:0,shield:0,milestones:[],challengeProgress:[0,0,0],challengeClaimed:[false,false,false],message:'Wspinaj się i chroń aurę.'};
+    rivalStep:0,time:0,lastMoveAt:0,shield:0,bankUsed:false,milestones:[],challengeProgress:[0,0,0],challengeClaimed:[false,false,false],message:'Wspinaj się i chroń aurę.'};
+}
+// pex and senis: spend a long combo to bank a measured aura refill once per run.
+export function bankAura(state){
+  if(!state.alive||state.paused||state.bankUsed||state.combo<15||state.aura>=100)return false;
+  state.combo-=15;
+  state.aura=Math.min(100,state.aura+25);
+  state.score+=40;
+  state.bankUsed=true;
+  state.message='Aura banked. +25 aura, combo spent.';
+  return true;
 }
 export const CHALLENGES=[
   {id:'climb',label:'Wspinacz',target:30,unit:'kroków',reward:120},

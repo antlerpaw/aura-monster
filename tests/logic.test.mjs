@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {makeStairs,newGame,move,auraRank,aheadOfRival,seeded,setPaused} from '../logic.mjs';
+import {makeStairs,newGame,move,auraRank,aheadOfRival,seeded,setPaused,milestoneAt,runSummary,updateRecord,loadRecord,saveRecord} from '../logic.mjs';
 
 test('stairs are deterministic and lanes stay in range',()=>{
   const a=makeStairs(200,67),b=makeStairs(200,67);
@@ -55,6 +55,31 @@ test('pause freezes moves and resume restores normal play',()=>{
 test('finished games cannot be paused or resumed',()=>{
   const st=newGame(1);st.alive=false;
   setPaused(st,true);assert.equal(st.paused,false);
+});
+
+test('rank milestones trigger once exactly at each gameplay threshold',()=>{
+  for(const [step,label] of [[10,'Warm Aura'],[30,'Aura Rising'],[60,'Aura Farmer'],[100,'Aura Legend'],[150,'AURA MONSTER']])
+    assert.equal(milestoneAt(step).label,label);
+  assert.equal(milestoneAt(11),null);
+  const stairs=makeStairs(200,67),st=newGame(67);
+  for(let i=0;i<10;i++)move(st,stairs,stairs[st.step+1].lane-st.lane,i*300);
+  assert.deepEqual(st.milestones.map(m=>m.label),['Warm Aura']);
+});
+test('run summaries identify personal records and record updates preserve peaks',()=>{
+  const state={step:60,score:500,bestCombo:24};
+  assert.deepEqual(runSummary(state,{bestStep:60,bestScore:400,bestCombo:30}),{
+    step:60,score:500,bestCombo:24,rank:'Aura Farmer',newBestStep:false,newBestScore:true,newBestCombo:false});
+  assert.deepEqual(updateRecord({bestStep:55,bestScore:600,bestCombo:20,runs:2},state),
+    {bestStep:60,bestScore:600,bestCombo:24,runs:3,rank:'Aura Farmer'});
+});
+test('personal record storage handles round trips and unavailable storage',()=>{
+  const values=new Map(),storage={getItem:k=>values.get(k)||null,setItem:(k,v)=>values.set(k,v)};
+  assert.equal(loadRecord(storage).bestStep,0);
+  const record={bestStep:30,bestScore:250,bestCombo:18,runs:4,rank:'Aura Rising'};
+  assert.equal(saveRecord(storage,record),true);
+  assert.deepEqual(loadRecord(storage),record);
+  assert.equal(saveRecord({setItem(){throw Error('blocked')}},record),false);
+  assert.equal(loadRecord({getItem(){throw Error('blocked')}}).runs,0);
 });
 
 test('shared locker cosmetics badge + trail halo',async()=>{

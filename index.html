@@ -14,6 +14,7 @@ h1{font-size:22px;margin:0;letter-spacing:.5px}h1 span{color:#ffd84d}
 #aurafill{height:100%;width:50%;background:linear-gradient(90deg,#ff5da2,#ffd84d,#7dffcb);transition:width .15s}
 canvas{flex:1;width:100%;min-height:0;touch-action:none;display:block}
 #msg{text-align:center;min-height:22px;font-weight:700;padding:2px 10px}
+#record{text-align:center;font-size:12px;opacity:.9;padding:0 8px 2px}
 #pauseLayer{position:fixed;inset:0;z-index:10;display:none;place-items:center;background:rgba(10,6,24,.78);padding:24px}
 #pauseLayer[aria-hidden="false"]{display:grid}
 #pauseCard{max-width:320px;text-align:center;background:#241b45;border:3px solid #ffd84d;border-radius:22px;padding:24px;box-shadow:0 8px 0 #14101f}
@@ -30,6 +31,7 @@ button:active{transform:translateY(4px);box-shadow:0 1px 0 #14101f}
 <div id="aurabar"><div id="aurafill"></div></div>
 <canvas id="game" aria-label="Aura Monster stairs climber game"></canvas>
 <div id="msg" role="status"></div>
+<div id="record" aria-live="polite"></div>
 <div class="small">Tap left / up / right, swipe, or arrow keys. Land on the next stair. Grab aura orbs, dodge banana and spikes, outclimb Daniel.</div>
 <div id="controls">
 <button id="left" aria-label="Step left">&#8598;</button>
@@ -38,11 +40,12 @@ button:active{transform:translateY(4px);box-shadow:0 1px 0 #14101f}
 </div></div>
 <div id="pauseLayer" aria-hidden="true"><section id="pauseCard" role="dialog" aria-modal="true" aria-labelledby="pauseTitle"><h2 id="pauseTitle">Paused</h2><p>The stairs are waiting. Press P to resume.</p><button id="resume">Resume</button></section></div>
 <script type="module">
-import {makeStairs,newGame,move,auraRank,aheadOfRival,setPaused} from './logic.mjs';
+import {makeStairs,newGame,move,auraRank,aheadOfRival,setPaused,loadRecord,saveRecord,updateRecord,runSummary,MILESTONES} from './logic.mjs';
 const cv=document.getElementById('game'),ctx=cv.getContext('2d');
-const hud=document.getElementById('hud'),msg=document.getElementById('msg'),fill=document.getElementById('aurafill');
+const hud=document.getElementById('hud'),msg=document.getElementById('msg'),fill=document.getElementById('aurafill'),recordEl=document.getElementById('record');
 const pauseLayer=document.getElementById('pauseLayer');
 let seed=67,stairs=makeStairs(400,seed),st=newGame(seed),anim=1,fromStep=0,fromLane=1,shake=0;
+let record=loadRecord(localStorage),runSaved=false;
 const params=new URLSearchParams(location.search);
 if(params.has('shot')){ // deterministic screenshot state
   for(let i=0;i<26;i++){const n=stairs[st.step+1];move(st,stairs,n.lane-st.lane,i*300)}
@@ -134,15 +137,23 @@ function draw(){
   ctx.fillText(auraRank(st.score,st.step),W/2,H*0.40);
   ctx.fillStyle='#fff8e7';ctx.font='700 17px system-ui';
   ctx.fillText(`Step ${st.step} - Score ${st.score} - Best combo ${st.bestCombo}`,W/2,H*0.47);
+  const summary=runSummary(st,record);
   ctx.fillText(st.message,W/2,H*0.53);
+  ctx.font='700 14px system-ui';
+  ctx.fillText(`Best step ${record.bestStep} · best score ${record.bestScore} · best combo ${record.bestCombo}`,W/2,H*0.565);
+  const gains=[summary.newBestStep?'NEW STEP RECORD':'',summary.newBestScore?'NEW SCORE RECORD':'',summary.newBestCombo?'NEW COMBO RECORD':''].filter(Boolean).join(' · ');
+  if(gains){ctx.fillStyle='#7dffcb';ctx.fillText(gains,W/2,H*0.595)}
   ctx.font='900 16px system-ui';ctx.fillText('Tap any button to climb again',W/2,H*0.60)}
  hud.innerHTML=`Step <b>${st.step}</b> - Score <b>${st.score}</b>${st.shield?' - SHIELD':''}<br>Combo x${st.combo} - vs Daniel ${aheadOfRival(st)>=0?'+':''}${aheadOfRival(st)}`;
  msg.textContent=st.message;fill.style.width=st.aura+'%';
+ const next=MILESTONES.find(item=>item.step>st.step);
+ recordEl.textContent=`Personal best: step ${record.bestStep} · score ${record.bestScore} · combo ${record.bestCombo}${next?` · next rank at step ${next.step}`:' · all ranks earned'}`;
+ if(!st.alive&&!runSaved){record=updateRecord(record,st);saveRecord(localStorage,record);runSaved=true;}
 }
 function pause(paused){setPaused(st,paused);pauseLayer.setAttribute('aria-hidden',String(!st.paused));draw()}
 function step(dir){
  if(st.paused)return;
- if(!st.alive){seed=(seed*31+17)%100000;stairs=makeStairs(400,seed);st=newGame(seed);fromStep=0;fromLane=1;anim=1;draw();return}
+ if(!st.alive){seed=(seed*31+17)%100000;stairs=makeStairs(400,seed);st=newGame(seed);fromStep=0;fromLane=1;anim=1;runSaved=false;draw();return}
  fromStep=st.step;fromLane=st.lane;anim=0;
  move(st,stairs,dir,performance.now());
  if(!st.alive)shake=4;

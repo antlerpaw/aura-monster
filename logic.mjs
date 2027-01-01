@@ -14,7 +14,7 @@ export function makeStairs(count=200,seed=67){
 }
 export function newGame(seed=67){
   return {seed,step:0,lane:1,aura:50,score:0,combo:0,bestCombo:0,alive:true,paused:false,
-    rivalStep:0,time:0,lastMoveAt:0,shield:0,message:'Climb. Do not lose the aura.'};
+    rivalStep:0,time:0,lastMoveAt:0,shield:0,milestones:[],message:'Climb. Do not lose the aura.'};
 }
 export function setPaused(state,paused){
   if(!state.alive||state.paused===paused)return state;
@@ -37,6 +37,8 @@ export function move(state,stairs,dir,now=0){
   }
   state.lane=target; state.step++;
   state.combo++; state.bestCombo=Math.max(state.bestCombo,state.combo);
+  const milestone=milestoneAt(state.step);
+  if(milestone){state.milestones.push(milestone);state.message=`Milestone: ${milestone.label}!`;}
   if(state.combo%20===0&&state.shield<1){state.shield=1;state.message='Combo shield up. One hazard is free.'}
   let gain=10+Math.min(40,state.combo);
   if(dt>0&&dt<420) gain+=8; // fast rhythm bonus
@@ -62,3 +64,34 @@ export function auraRank(score,step){
   return 'No Aura Yet';
 }
 export function aheadOfRival(state){return state.step-state.rivalStep}
+
+export const MILESTONES=[
+  {step:10,label:'Warm Aura'},
+  {step:30,label:'Aura Rising'},
+  {step:60,label:'Aura Farmer'},
+  {step:100,label:'Aura Legend'},
+  {step:150,label:'AURA MONSTER'},
+];
+export function milestoneAt(step){return MILESTONES.find(item=>item.step===step)||null}
+export function runSummary(state,record={}){
+  return {step:state.step,score:state.score,bestCombo:state.bestCombo,
+    rank:auraRank(state.score,state.step),newBestStep:state.step>(record.bestStep||0),
+    newBestScore:state.score>(record.bestScore||0),newBestCombo:state.bestCombo>(record.bestCombo||0)};
+}
+export function updateRecord(record={},state){
+  const summary=runSummary(state,record);
+  return {bestStep:Math.max(record.bestStep||0,state.step),
+    bestScore:Math.max(record.bestScore||0,state.score),
+    bestCombo:Math.max(record.bestCombo||0,state.bestCombo),runs:(record.runs||0)+1,
+    rank:auraRank(Math.max(record.bestScore||0,state.score),Math.max(record.bestStep||0,state.step))};
+}
+export function loadRecord(storage){
+  try{const raw=storage?.getItem('aura-monster-record');const value=raw?JSON.parse(raw):{};
+    return {bestStep:Math.max(0,Number(value.bestStep)||0),bestScore:Math.max(0,Number(value.bestScore)||0),
+      bestCombo:Math.max(0,Number(value.bestCombo)||0),runs:Math.max(0,Number(value.runs)||0),
+      rank:auraRank(Number(value.bestScore)||0,Number(value.bestStep)||0)};
+  }catch{return {bestStep:0,bestScore:0,bestCombo:0,runs:0,rank:'No Aura Yet'}}
+}
+export function saveRecord(storage,record){
+  try{storage?.setItem('aura-monster-record',JSON.stringify(record));return true}catch{return false}
+}

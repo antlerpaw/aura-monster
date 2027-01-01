@@ -14,12 +14,15 @@ Play: https://antlerpaw.github.io/aura-monster/
 - Aura orbs restore aura. Cracked steps, bananas and spikes drain it.
   Aura at zero means Daniel wins this one.
 - Fast rhythm steps and long combos score more.
+- Reach steps 10, 30, 60, 100 and 150 to earn rank milestones. Personal best
+  step, score and combo are saved in this browser and shown between runs.
 
 ## News
 
 - 2026-12-27: first release. Hand drawn canvas monster (ink wobble lines,
   aura flame halo, horns, one big eye), seeded stairs, rival Daniel,
   aura meter, combo scoring, phone portrait layout, logic tests.
+- 2027-01-01: rank milestones, persistent personal records, and run summaries.
 
 ## Development
 

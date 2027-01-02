@@ -15,7 +15,25 @@ export function makeStairs(count=200,seed=67){
 export function newGame(seed=67){
   return {seed,step:0,lane:1,aura:50,score:0,combo:0,bestCombo:0,alive:true,paused:false,lastChance:0,
     rivalStep:0,time:0,lastMoveAt:0,shield:0,bankUsed:false,milestones:[],challengeProgress:[0,0,0],challengeClaimed:[false,false,false],
-    upgradeChoices:[],upgrades:[],wave:0,bossDefeated:0,message:'Wspinaj się i chroń aurę.'};
+    upgradeChoices:[],upgrades:[],wave:0,bossDefeated:0,expeditionLog:[],message:'Wspinaj się i chroń aurę.'};
+}
+export const EXPEDITION_LOG_LIMIT=12;
+export function addExpeditionEvent(log,event){
+  return [event,...log].slice(0,EXPEDITION_LOG_LIMIT);
+}
+export function clearExpeditionLog(){return []}
+export function serializeExpeditionLog(log){return JSON.stringify(log.slice(0,EXPEDITION_LOG_LIMIT))}
+export function deserializeExpeditionLog(raw){
+  try{
+    const entries=JSON.parse(raw);
+    if(!Array.isArray(entries))return [];
+    return entries.filter(entry=>entry&&Number.isInteger(entry.step)&&entry.step>=0&&
+      ['boss','milestone','orb','death','finish'].includes(entry.type)&&typeof entry.text==='string')
+      .slice(0,EXPEDITION_LOG_LIMIT).map(({step,type,text})=>({step,type,text}));
+  }catch{return []}
+}
+function logEvent(state,type,text){
+  state.expeditionLog=addExpeditionEvent(state.expeditionLog||[],{step:state.step,type,text});
 }
 export const BOSS_EVERY=25;
 export function bossAt(step){return step>0&&step%BOSS_EVERY===0?step/BOSS_EVERY:0}
@@ -74,13 +92,14 @@ export function setPaused(state,paused){
 export function move(state,stairs,dir,now=0){
   if(!state.alive||state.paused) return state;
   const next=stairs[state.step+1];
-  if(!next){state.alive=false;state.message='Top of the stairs. Aura maxed.';return state}
+  if(!next){state.alive=false;state.message='Top of the stairs. Aura maxed.';logEvent(state,'finish','Szczyt schodów');return state}
   const target=Math.max(0,Math.min(2,state.lane+dir));
   const dt=now-state.lastMoveAt;
   state.lastMoveAt=now; state.time=now;
   if(target!==next.lane){
     state.alive=false;state.lane=target;
     state.message='Wrong step. The aura left the chat.';
+    logEvent(state,'death','Upadek po błędnym kroku');
     return state;
   }
   state.lane=target; state.step++;
@@ -89,10 +108,11 @@ export function move(state,stairs,dir,now=0){
   const bossTriggered=Boolean(boss&&boss>(state.bossDefeated||0));
   if(bossTriggered){
     state.wave=boss;state.bossDefeated=boss;state.shield=1;state.score+=100;
+    logEvent(state,'boss',`Pokonany boss: fala ${boss}`);
     state.message=`Boss defeated! Wave ${boss} · +100 points · shield ready.`;
   }
   const milestone=milestoneAt(state.step);
-  if(milestone){state.milestones.push(milestone);state.message=`Milestone: ${milestone.label}!`;
+  if(milestone){logEvent(state,'milestone',`Nowa ranga: ${milestone.label}`);state.milestones.push(milestone);state.message=`Milestone: ${milestone.label}!`;
     const upgrade=UPGRADES.find(item=>item.milestone===state.step);
     if(upgrade&&!state.upgrades?.includes(upgrade.id)&&!state.upgradeChoices?.includes(upgrade.id)){
       state.upgradeChoices??=[];state.upgradeChoices.push(upgrade.id);
@@ -102,7 +122,7 @@ export function move(state,stairs,dir,now=0){
   let gain=10+Math.min(40,state.combo);
   if(dt>0&&dt<420) gain+=8; // fast rhythm bonus
   const hazard={cracked:9,banana:13,spike:16}[next.kind];
-  if(next.kind==='aura'){state.aura=Math.min(100,state.aura+18+(state.upgrades?.includes('spark')?8:0));gain+=25;state.message='Aura orb. +26 aura.'}
+  if(next.kind==='aura'){logEvent(state,'orb','Zebrano kulę aury');state.aura=Math.min(100,state.aura+18+(state.upgrades?.includes('spark')?8:0));gain+=25;state.message='Aura orb. +26 aura.'}
   else if(hazard&&state.shield>0){state.shield--;state.message='Shield ate the '+next.kind+'. Aura untouched.'}
   else if(next.kind==='cracked'){state.aura-=state.upgrades?.includes('steady')?5:9;state.message='Cracked step. Aura leaking.'}
   else if(next.kind==='banana'){state.aura-=state.upgrades?.includes('steady')?8:13;state.combo=0;state.message='Banana. Daniel is laughing.'}
@@ -115,8 +135,8 @@ export function move(state,stairs,dir,now=0){
   // Rival Daniel climbs at a steady, slightly wobbly pace.
   state.rivalStep=Math.max(0,Math.floor(state.step*0.92+Math.sin(state.step/7)*2));
   if(state.aura<=0&&state.lastChance>0){state.aura=25;state.lastChance--;state.combo=0;state.message='Last chance! Aura restored to 25.'}
-  else if(state.aura<=0){state.aura=0;state.alive=false;state.message='Aura zero. Daniel wins this one.'}
-  else if(state.step===stairs.length-1){state.alive=false;state.message='Top of the stairs. Aura maxed.'}
+  else if(state.aura<=0){state.aura=0;state.alive=false;state.message='Aura zero. Daniel wins this one.';logEvent(state,'death','Aura wyczerpana')}
+  else if(state.step===stairs.length-1){state.alive=false;state.message='Top of the stairs. Aura maxed.';logEvent(state,'finish','Szczyt schodów')}
   return state;
 }
 export function auraRank(score,step){

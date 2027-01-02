@@ -22,6 +22,8 @@ canvas{flex:1;width:100%;min-height:0;touch-action:none;display:block}
 #upgradePanel[aria-hidden="false"]{display:block}#upgradePanel>strong{display:block;color:#ffd84d;margin-bottom:4px;font-size:12px}
 #upgradeChoices{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}#upgradeChoices button{font-size:11px;padding:7px 3px;border:1px solid #14101f;border-radius:9px;box-shadow:none;line-height:1.2}
 #upgradeChoices button span{display:block;font-weight:600;margin-top:3px}#upgradePanel .upgradeOwned{color:#7dffcb}
+#expeditionLog{margin:2px 14px 4px;padding:6px 9px;border:1px solid #51446f;border-radius:12px;background:#211a35;font-size:12px}
+#expeditionLog summary{cursor:pointer;color:#ffd84d;font-weight:700}#expeditionEntries{max-height:100px;overflow:auto;margin:5px 0;padding-left:22px}#expeditionEmpty{margin:5px 0}#clearLog{font-size:12px;padding:5px 9px;border-radius:8px;box-shadow:none}
 #pauseLayer{position:fixed;inset:0;z-index:10;display:none;place-items:center;background:rgba(10,6,24,.78);padding:24px}
 #pauseLayer[aria-hidden="false"]{display:grid}
 #pauseCard{max-width:320px;text-align:center;background:#241b45;border:3px solid #ffd84d;border-radius:22px;padding:24px;box-shadow:0 8px 0 #14101f}
@@ -38,6 +40,7 @@ button:active{transform:translateY(4px);box-shadow:0 1px 0 #14101f}
 <header><h1>AURA <span>MONSTER</span></h1><div id="hud"></div></header>
 <section id="challenges" aria-label="Wyzwania runu"><strong>Wyzwania runu</strong><div id="challengeList"></div></section>
 <section id="upgradePanel" aria-label="Ulepszenia runu" aria-hidden="true"><strong>Ulepszenie kamienia milowego — wybierz jedno</strong><div id="upgradeChoices"></div></section>
+<details id="expeditionLog"><summary>Dziennik wypraw</summary><p id="expeditionEmpty">Brak zdarzeń.</p><ol id="expeditionEntries" aria-label="Ostatnie zdarzenia"></ol><button id="clearLog" type="button">Wyczyść dziennik</button></details>
 <div id="aurabar"><div id="aurafill"></div></div>
 <canvas id="game" aria-label="Aura Monster stairs climber game"></canvas>
 <div id="msg" role="status"></div>
@@ -51,7 +54,7 @@ button:active{transform:translateY(4px);box-shadow:0 1px 0 #14101f}
 </div></div>
 <div id="pauseLayer" aria-hidden="true"><section id="pauseCard" role="dialog" aria-modal="true" aria-labelledby="pauseTitle"><h2 id="pauseTitle">Pauza</h2><p>Schody poczekają. Naciśnij P, aby wrócić.</p><button id="resume">Wznów</button></section></div>
 <script type="module">
-import {makeStairs,newGame,move,bankAura,auraRank,aheadOfRival,setPaused,loadRecord,saveRecord,updateRecord,runSummary,MILESTONES,CHALLENGES,UPGRADES,chooseUpgrade,BOSS_EVERY} from './logic.mjs';
+import {makeStairs,newGame,move,bankAura,auraRank,aheadOfRival,setPaused,loadRecord,saveRecord,updateRecord,runSummary,MILESTONES,CHALLENGES,UPGRADES,chooseUpgrade,BOSS_EVERY,clearExpeditionLog,serializeExpeditionLog,deserializeExpeditionLog} from './logic.mjs';
 const cv=document.getElementById('game'),ctx=cv.getContext('2d');
 const hud=document.getElementById('hud'),msg=document.getElementById('msg'),fill=document.getElementById('aurafill'),recordEl=document.getElementById('record');
 const challengeList=document.getElementById('challengeList');
@@ -59,11 +62,21 @@ const upgradePanel=document.getElementById('upgradePanel'),upgradeChoices=docume
 const pauseLayer=document.getElementById('pauseLayer');
 let seed=67,stairs=makeStairs(400,seed),st=newGame(seed),anim=1,fromStep=0,fromLane=1,shake=0;
 let record=loadRecord(localStorage),runSaved=false;
+try{st.expeditionLog=deserializeExpeditionLog(localStorage.getItem('aura-monster-expedition-log'))}catch{}
+function saveExpeditionLog(){try{localStorage.setItem('aura-monster-expedition-log',serializeExpeditionLog(st.expeditionLog))}catch{}}
+function renderExpeditionLog(){
+ const list=document.getElementById('expeditionEntries');list.replaceChildren();
+ for(const entry of st.expeditionLog){const item=document.createElement('li');item.textContent=`Krok ${entry.step} · ${entry.text}`;list.append(item)}
+ document.getElementById('expeditionEmpty').hidden=st.expeditionLog.length>0;
+ document.getElementById('clearLog').disabled=!st.expeditionLog.length;
+}
+document.getElementById('clearLog').onclick=()=>{st.expeditionLog=clearExpeditionLog();saveExpeditionLog();renderExpeditionLog()};
 const params=new URLSearchParams(location.search);
 if(params.has('shot')){ // deterministic screenshot state
   for(let i=0;i<26;i++){const n=stairs[st.step+1];move(st,stairs,n.lane-st.lane,i*300)}
   fromStep=st.step;fromLane=st.lane;anim=1;
 }
+renderExpeditionLog();
 function resize(){const r=cv.getBoundingClientRect(),d=Math.min(2,devicePixelRatio||1);
  cv.width=r.width*d;cv.height=r.height*d;ctx.setTransform(d,0,0,d,0,0);draw()}
 addEventListener('resize',resize);
@@ -178,9 +191,11 @@ function pause(paused){setPaused(st,paused);pauseLayer.setAttribute('aria-hidden
 function step(dir){
  if(st.paused)return;
  if(st.upgradeChoices?.length)return;
- if(!st.alive){seed=(seed*31+17)%100000;stairs=makeStairs(400,seed);st=newGame(seed);fromStep=0;fromLane=1;anim=1;runSaved=false;draw();return}
+ if(!st.alive){seed=(seed*31+17)%100000;stairs=makeStairs(400,seed);const log=st.expeditionLog;st=newGame(seed);st.expeditionLog=log;fromStep=0;fromLane=1;anim=1;runSaved=false;draw();return}
  fromStep=st.step;fromLane=st.lane;anim=0;
+ const previousLog=st.expeditionLog;
  move(st,stairs,dir,performance.now());
+ if(st.expeditionLog!==previousLog){saveExpeditionLog();renderExpeditionLog()}
  if(!st.alive)shake=4;
 }
 let last=performance.now();

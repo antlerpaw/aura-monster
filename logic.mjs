@@ -15,8 +15,10 @@ export function makeStairs(count=200,seed=67){
 export function newGame(seed=67){
   return {seed,step:0,lane:1,aura:50,score:0,combo:0,bestCombo:0,alive:true,paused:false,lastChance:0,
     rivalStep:0,time:0,lastMoveAt:0,shield:0,bankUsed:false,milestones:[],challengeProgress:[0,0,0],challengeClaimed:[false,false,false],
-    upgradeChoices:[],upgrades:[],message:'Wspinaj się i chroń aurę.'};
+    upgradeChoices:[],upgrades:[],wave:0,bossDefeated:0,message:'Wspinaj się i chroń aurę.'};
 }
+export const BOSS_EVERY=25;
+export function bossAt(step){return step>0&&step%BOSS_EVERY===0?step/BOSS_EVERY:0}
 export const UPGRADES=[
   {id:'spark',name:'Iskra aury',description:'+8 aury za każdą kulę',milestone:30},
   {id:'steady',name:'Pewny krok',description:'Mniejsze straty na przeszkodach',milestone:60},
@@ -83,6 +85,12 @@ export function move(state,stairs,dir,now=0){
   }
   state.lane=target; state.step++;
   state.combo++; state.bestCombo=Math.max(state.bestCombo,state.combo);
+  const boss=bossAt(state.step);
+  const bossTriggered=Boolean(boss&&boss>(state.bossDefeated||0));
+  if(bossTriggered){
+    state.wave=boss;state.bossDefeated=boss;state.shield=1;state.score+=100;
+    state.message=`Boss defeated! Wave ${boss} · +100 points · shield ready.`;
+  }
   const milestone=milestoneAt(state.step);
   if(milestone){state.milestones.push(milestone);state.message=`Milestone: ${milestone.label}!`;
     const upgrade=UPGRADES.find(item=>item.milestone===state.step);
@@ -100,6 +108,8 @@ export function move(state,stairs,dir,now=0){
   else if(next.kind==='banana'){state.aura-=state.upgrades?.includes('steady')?8:13;state.combo=0;state.message='Banana. Daniel is laughing.'}
   else if(next.kind==='spike'){state.aura-=state.upgrades?.includes('steady')?10:16;state.message='Spikes. Aura dented.'}
   else {state.aura=Math.min(100,state.aura+1);state.message=state.combo%20===0?'Aura farming.':state.message}
+  if(bossTriggered&&state.message!==`Boss defeated! Wave ${boss} · +100 points · shield ready.`)
+    state.message=`Boss defeated! Wave ${boss} · +100 points. ${state.message}`;
   state.score+=gain+(state.upgrades?.includes('rhythm')?5:0);
   updateChallenges(state,next.kind);
   // Rival Daniel climbs at a steady, slightly wobbly pace.

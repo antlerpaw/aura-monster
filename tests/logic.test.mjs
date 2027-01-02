@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {makeStairs,newGame,move,bankAura,auraRank,aheadOfRival,seeded,setPaused,milestoneAt,runSummary,updateRecord,loadRecord,saveRecord,updateChallenges,CHALLENGES,UPGRADES,chooseUpgrade} from '../logic.mjs';
+import {makeStairs,newGame,move,bankAura,auraRank,aheadOfRival,seeded,setPaused,milestoneAt,runSummary,updateRecord,loadRecord,saveRecord,updateChallenges,CHALLENGES,UPGRADES,chooseUpgrade,bossAt,BOSS_EVERY} from '../logic.mjs';
 
 test('stairs are deterministic and lanes stay in range',()=>{
   const a=makeStairs(200,67),b=makeStairs(200,67);
@@ -233,4 +233,18 @@ test('spark, steady and rhythm upgrades change their matching gameplay rewards',
   move(plain,[{step:0,lane:1,kind:'plain'},{step:1,lane:1,kind:'plain'}],0,300);
   move(rhythm,[{step:0,lane:1,kind:'plain'},{step:1,lane:1,kind:'plain'}],0,300);
   assert.equal(rhythm.score,plain.score+5);
+});
+
+test('boss waves trigger every 25 steps, award score, and ready a hazard shield once',()=>{
+  assert.equal(BOSS_EVERY,25);
+  assert.equal(bossAt(24),0);assert.equal(bossAt(25),1);assert.equal(bossAt(50),2);
+  const stairs=Array.from({length:53},(_,step)=>({step,lane:1,kind:step===25?'spike':'plain'}));
+  const st=newGame();
+  for(let i=0;i<25;i++)move(st,stairs,0,i*300);
+  assert.equal(st.wave,1);assert.equal(st.bossDefeated,1);
+  assert.equal(st.shield,0); // boss shield absorbs the spike on the encounter step
+  assert.equal(st.aura,74);assert.ok(st.score>=100);
+  assert.match(st.message,/Boss defeated! Wave 1/);
+  for(let i=25;i<50;i++)move(st,stairs,0,i*300);
+  assert.equal(st.wave,2);assert.equal(st.bossDefeated,2);
 });

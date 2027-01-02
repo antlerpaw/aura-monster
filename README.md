@@ -21,6 +21,8 @@ Play: https://antlerpaw.github.io/aura-monster/
   after the run ends, or at full aura.
 - Reach steps 10, 30, 60, 100 and 150 to earn rank milestones. Personal best
   step, score and combo are saved in this browser and shown between runs.
+- After a run, the summary shows the result and any new personal records.
+  Use “Nowa wyprawa” to start again.
 - At steps 30, 60 and 100, choose one run upgrade: stronger aura orbs,
   reduced hazard damage, or extra points per step. Movement pauses until you
   choose, and owned upgrades stay active for the rest of that run.

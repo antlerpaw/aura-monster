@@ -24,6 +24,8 @@ canvas{flex:1;width:100%;min-height:0;touch-action:none;display:block}
 #upgradeChoices button span{display:block;font-weight:600;margin-top:3px}#upgradePanel .upgradeOwned{color:#7dffcb}
 #expeditionLog{margin:2px 14px 4px;padding:6px 9px;border:1px solid #51446f;border-radius:12px;background:#211a35;font-size:12px}
 #expeditionLog summary{cursor:pointer;color:#ffd84d;font-weight:700}#expeditionEntries{max-height:100px;overflow:auto;margin:5px 0;padding-left:22px}#expeditionEmpty{margin:5px 0}#clearLog{font-size:12px;padding:5px 9px;border-radius:8px;box-shadow:none}
+#runResult{margin:4px 14px;padding:8px 10px;border:2px solid #7dffcb;border-radius:12px;background:#211a35;font-size:13px}
+#runResult[hidden]{display:none}#runResult p{margin:4px 0}#restartRun{font-size:14px;padding:7px 12px;border-radius:9px;box-shadow:none;background:#7dffcb}
 #pauseLayer{position:fixed;inset:0;z-index:10;display:none;place-items:center;background:rgba(10,6,24,.78);padding:24px}
 #pauseLayer[aria-hidden="false"]{display:grid}
 #pauseCard{max-width:320px;text-align:center;background:#241b45;border:3px solid #ffd84d;border-radius:22px;padding:24px;box-shadow:0 8px 0 #14101f}
@@ -45,6 +47,7 @@ button:active{transform:translateY(4px);box-shadow:0 1px 0 #14101f}
 <canvas id="game" aria-label="Aura Monster stairs climber game"></canvas>
 <div id="msg" role="status"></div>
 <div id="record" aria-live="polite"></div>
+<section id="runResult" aria-live="polite" hidden><strong>Podsumowanie wyprawy</strong><p id="resultStats"></p><p id="resultRecords"></p><button id="restartRun" type="button">Nowa wyprawa</button></section>
 <div class="small">Dotknij lewo / góra / prawo, przesuń palcem lub użyj strzałek. Traf na kolejny stopień. Zbieraj kule aury, omijaj przeszkody i wyprzedź Daniela.</div>
 <div id="bankRow"><button id="bank" aria-label="Bank aura for 15 combo">Bankuj aurę · 15 combo → +25</button></div>
 <div id="controls">
@@ -54,14 +57,14 @@ button:active{transform:translateY(4px);box-shadow:0 1px 0 #14101f}
 </div></div>
 <div id="pauseLayer" aria-hidden="true"><section id="pauseCard" role="dialog" aria-modal="true" aria-labelledby="pauseTitle"><h2 id="pauseTitle">Pauza</h2><p>Schody poczekają. Naciśnij P, aby wrócić.</p><button id="resume">Wznów</button></section></div>
 <script type="module">
-import {makeStairs,newGame,move,bankAura,auraRank,aheadOfRival,setPaused,loadRecord,saveRecord,updateRecord,runSummary,MILESTONES,CHALLENGES,UPGRADES,chooseUpgrade,BOSS_EVERY,clearExpeditionLog,serializeExpeditionLog,deserializeExpeditionLog} from './logic.mjs';
+import {makeStairs,newGame,move,bankAura,auraRank,aheadOfRival,setPaused,loadRecord,saveRecord,finishRun,MILESTONES,CHALLENGES,UPGRADES,chooseUpgrade,BOSS_EVERY,clearExpeditionLog,serializeExpeditionLog,deserializeExpeditionLog} from './logic.mjs';
 const cv=document.getElementById('game'),ctx=cv.getContext('2d');
 const hud=document.getElementById('hud'),msg=document.getElementById('msg'),fill=document.getElementById('aurafill'),recordEl=document.getElementById('record');
 const challengeList=document.getElementById('challengeList');
 const upgradePanel=document.getElementById('upgradePanel'),upgradeChoices=document.getElementById('upgradeChoices');
 const pauseLayer=document.getElementById('pauseLayer');
 let seed=67,stairs=makeStairs(400,seed),st=newGame(seed),anim=1,fromStep=0,fromLane=1,shake=0;
-let record=loadRecord(localStorage),runSaved=false;
+let record=loadRecord(localStorage),runResult=null;
 try{st.expeditionLog=deserializeExpeditionLog(localStorage.getItem('aura-monster-expedition-log'))}catch{}
 function saveExpeditionLog(){try{localStorage.setItem('aura-monster-expedition-log',serializeExpeditionLog(st.expeditionLog))}catch{}}
 function renderExpeditionLog(){
@@ -163,13 +166,8 @@ function draw(){
   ctx.fillText(auraRank(st.score,st.step),W/2,H*0.40);
   ctx.fillStyle='#fff8e7';ctx.font='700 17px system-ui';
   ctx.fillText(`Step ${st.step} - Score ${st.score} - Best combo ${st.bestCombo}`,W/2,H*0.47);
-  const summary=runSummary(st,record);
   ctx.fillText(st.message,W/2,H*0.53);
-  ctx.font='700 14px system-ui';
-  ctx.fillText(`Best step ${record.bestStep} · best score ${record.bestScore} · best combo ${record.bestCombo}`,W/2,H*0.565);
-  const gains=[summary.newBestStep?'NEW STEP RECORD':'',summary.newBestScore?'NEW SCORE RECORD':'',summary.newBestCombo?'NEW COMBO RECORD':''].filter(Boolean).join(' · ');
-  if(gains){ctx.fillStyle='#7dffcb';ctx.fillText(gains,W/2,H*0.595)}
-  ctx.font='900 16px system-ui';ctx.fillText('Tap any button to climb again',W/2,H*0.60)}
+ }
  const nextBoss=(st.wave+1)*BOSS_EVERY;
  hud.innerHTML=`Step <b>${st.step}</b> - Score <b>${st.score}</b>${st.shield?' - SHIELD':''}<br>Combo x${st.combo} - vs Daniel ${aheadOfRival(st)>=0?'+':''}${aheadOfRival(st)}<br>Boss wave <b>${st.wave||0}</b> · ${st.step<nextBoss?`${nextBoss-st.step} steps to boss`:'boss cleared'}<br>Last chance: <b>${st.lastChance?'READY':'—'}</b>`;
  const bankButton=document.getElementById('bank');
@@ -185,13 +183,20 @@ function draw(){
  msg.textContent=st.message;fill.style.width=st.aura+'%';
  const next=MILESTONES.find(item=>item.step>st.step);
  recordEl.textContent=`Personal best: step ${record.bestStep} · score ${record.bestScore} · combo ${record.bestCombo}${next?` · next rank at step ${next.step}`:' · all ranks earned'}`;
- if(!st.alive&&!runSaved){record=updateRecord(record,st);saveRecord(localStorage,record);runSaved=true;}
+ if(!st.alive&&!runResult){
+  runResult=finishRun(st,record);record=runResult.record;saveRecord(localStorage,record);
+  const result=runResult.summary;
+  document.getElementById('resultStats').textContent=`Krok ${result.step} · ${result.score} pkt · najlepsze combo ${result.bestCombo} · ${result.rank}`;
+  const gains=[result.newBestStep?'krok':null,result.newBestScore?'wynik':null,result.newBestCombo?'combo':null].filter(Boolean);
+  document.getElementById('resultRecords').textContent=gains.length?`Nowy rekord: ${gains.join(', ')}!`:'Tym razem bez nowego rekordu.';
+  document.getElementById('runResult').hidden=false;
+ }
 }
 function pause(paused){setPaused(st,paused);pauseLayer.setAttribute('aria-hidden',String(!st.paused));draw()}
 function step(dir){
  if(st.paused)return;
+ if(!st.alive){seed=(seed*31+17)%100000;stairs=makeStairs(400,seed);const log=st.expeditionLog;st=newGame(seed);st.expeditionLog=log;fromStep=0;fromLane=1;anim=1;runResult=null;document.getElementById('runResult').hidden=true;draw();return}
  if(st.upgradeChoices?.length)return;
- if(!st.alive){seed=(seed*31+17)%100000;stairs=makeStairs(400,seed);const log=st.expeditionLog;st=newGame(seed);st.expeditionLog=log;fromStep=0;fromLane=1;anim=1;runSaved=false;draw();return}
  fromStep=st.step;fromLane=st.lane;anim=0;
  const previousLog=st.expeditionLog;
  move(st,stairs,dir,performance.now());
@@ -207,6 +212,7 @@ document.getElementById('left').onclick=()=>step(-1);
 document.getElementById('up').onclick=()=>step(0);
 document.getElementById('right').onclick=()=>step(1);
 document.getElementById('resume').onclick=()=>pause(false);
+document.getElementById('restartRun').onclick=()=>step(0);
 document.getElementById('bank').onclick=()=>{if(bankAura(st))draw()};
 document.addEventListener('visibilitychange',()=>{if(document.hidden)pause(true)});
 addEventListener('keydown',e=>{

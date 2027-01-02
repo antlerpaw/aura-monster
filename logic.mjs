@@ -169,6 +169,10 @@ export function updateRecord(record={},state){
     bestCombo:Math.max(record.bestCombo||0,state.bestCombo),runs:(record.runs||0)+1,
     rank:auraRank(Math.max(record.bestScore||0,state.score),Math.max(record.bestStep||0,state.step))};
 }
+// pex i senis: compare the finished run with the record before saving it.
+export function finishRun(state,record={}){
+  return {summary:runSummary(state,record),record:updateRecord(record,state)};
+}
 export function loadRecord(storage){
   try{const raw=storage?.getItem('aura-monster-record');const value=raw?JSON.parse(raw):{};
     return {bestStep:Math.max(0,Number(value.bestStep)||0),bestScore:Math.max(0,Number(value.bestScore)||0),
